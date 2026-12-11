@@ -296,8 +296,9 @@ $('#post').onclick=async()=>{
       catch(e){if(e.name==='AbortError'){say('');return;}}
     }
   }
-  const copied=await clip;
-  const w=window.open(INTENT_URL,'_blank'); if(w)w.opener=null;
+  const copied=await Promise.race([clip,new Promise(r=>setTimeout(()=>r(false),3000))]);
+  const w=window.open(INTENT_URL,'_blank');
+  if(w){w.opener=null;}else{location.href=INTENT_URL;}
 };
 
 // ---- 表示サイズ ----
