@@ -68,7 +68,7 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
       <h2>文字色</h2>
       <p class="lead" style="margin:0 0 8px">変更する項目：<strong id="target">すべて</strong>（カードの入力欄をタップすると、その項目だけ色を変えられます）</p>
       <div class="row colors">
-        <label>自由に選ぶ <input type="color" id="tcolor" value="#1c2c8c" aria-label="文字色を自由に選ぶ"></label>
+        <label>自由に選ぶ <input type="color" id="tcolor" value="#222222" aria-label="文字色を自由に選ぶ"></label>
         <span class="row colors" id="sw"></span>
         <button type="button" id="all">すべてに適用</button>
       </div>
@@ -98,7 +98,7 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
 </main>
 
 <script>
-const W=864,H=1199,PAD=6,INK='#1c2c8c';
+const W=864,H=1199,PAD=6,INK='#222222';
 let cur=null,last=INK; // cur: 色変更の対象の項目（null = すべて）
 const FONT='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
 const TWEET_TEXT='#ハッピィニャプププロフィール';
@@ -298,9 +298,8 @@ $('#post').onclick=async()=>{
     }
   }
   const copied=await clip;
-  download(b);
   const w=window.open(INTENT_URL,'_blank'); if(w)w.opener=null;
-  say((copied?'画像をコピーし、保存もしました。投稿欄で貼り付け（PCはCtrl+V／スマホは長押しでペースト）してください。':'画像を保存しました。投稿画面で、保存した画像を添付してください。')
+  say((copied?'画像をコピーしました。投稿欄で貼り付け（PCはCtrl+V／スマホは長押しでペースト）してください。':'画像をコピーできませんでした。「画像を保存」で保存してから、投稿画面で添付してください。')
     +` 投稿画面が開かない場合は<a href="${INTENT_URL}" target="_blank" rel="noopener">こちら</a>。`);
 };
 
