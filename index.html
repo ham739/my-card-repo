@@ -82,7 +82,8 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
 <script>
 const W=864,H=1199,PAD=6,INK='#1c2c8c';
 const FONT='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
-const TWEET_TEXT='遊戯王の自己紹介カードを作ったよ！';
+const TWEET_TEXT='#ハッピィニャプププロフィール';
+const INTENT_URL='https://twitter.com/intent/tweet?text='+encodeURIComponent(TWEET_TEXT);
 const PH={x:648,y:152,w:158,h:154}, CX=688, CY=1015, R=84;
 const STATS=['ひらめき','構築力','判断力','精神力','レアリティ','運'];
 const V=[3,3,3,3,3,3];
@@ -237,14 +238,29 @@ async function make(){
 }
 $('#save').onclick=async()=>{const b=await make(); if(b){download(b);say('画像を保存しました。');}};
 $('#post').onclick=async()=>{
-  const b=await make(); if(!b)return;
-  const f=new File([b],'jikoshokai-card.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share({files:[f],text:TWEET_TEXT});return;}
-    catch(e){if(e.name==='AbortError')return;}
+  // スマホ: 共有メニューで画像付きの投稿にする / PC: 画像をコピー＋保存して投稿画面を開く
+  const mobile=!!navigator.canShare&&matchMedia('(pointer:coarse)').matches;
+  say('画像を作っています…');
+  const blobP=toBlob();
+  let clip=Promise.resolve(false);
+  if(!mobile&&navigator.clipboard&&window.ClipboardItem){
+    clip=navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]).then(()=>true,()=>false);
   }
+  let b;
+  try{b=await blobP;}
+  catch(e){say('画像の作成に失敗しました。index.html をファイルとして直接開いている場合は、サーバー経由（GitHub Pagesなど）で開いてください。');return;}
+  if(mobile){
+    const f=new File([b],'jikoshokai-card.png',{type:'image/png'});
+    if(navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],text:TWEET_TEXT});say('');return;}
+      catch(e){if(e.name==='AbortError'){say('');return;}}
+    }
+  }
+  const copied=await clip;
   download(b);
-  say(`画像を保存しました。<a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(TWEET_TEXT)}" target="_blank" rel="noopener">Xの投稿画面を開く</a>から、保存した画像を添付して投稿してください。`);
+  const w=window.open(INTENT_URL,'_blank'); if(w)w.opener=null;
+  say((copied?'画像をコピーし、保存もしました。投稿欄で貼り付け（PCはCtrl+V／スマホは長押しでペースト）してください。':'画像を保存しました。投稿画面で、保存した画像を添付してください。')
+    +` 投稿画面が開かない場合は<a href="${INTENT_URL}" target="_blank" rel="noopener">こちら</a>。`);
 };
 
 // ---- 表示サイズ ----
