@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遊戯王 自己紹介カードジェネレーター</title>
+<meta name="description" content="空欄に入力して顔写真を貼るだけで、遊戯王の自己紹介カードが作れます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c2c8c;--bg:#eceffa;--pink:#f0457a;--font:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:500;line-height:1.6}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0 4px}
+h2{font-size:15px;margin:0 0 8px}
+.lead{margin:0 0 14px;font-size:14px}
+#stage{position:relative;margin:0 auto;overflow:hidden;border-radius:12px;box-shadow:0 4px 18px rgba(28,44,140,.18)}
+#card{position:absolute;left:0;top:0;width:864px;height:1199px;transform-origin:0 0}
+#bg,#live{position:absolute;left:0;top:0;width:864px;height:1199px;user-select:none;-webkit-user-drag:none}
+#live{pointer-events:none}
+.f{position:absolute;margin:0;border:0;border-radius:8px;background:transparent;color:var(--ink);font-family:var(--font);font-weight:700;padding:0 6px;outline:0;transition:background .15s}
+.f:hover{background:rgba(255,255,255,.45)}
+.f:focus{background:rgba(255,255,255,.88);box-shadow:0 0 0 2px var(--pink)}
+.f::placeholder{color:rgba(28,44,140,.28)}
+textarea.f{resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-all;line-break:anywhere}
+#hit{position:absolute;left:648px;top:152px;width:158px;height:154px;border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;font-weight:700;line-height:1.4;color:#c58b1d;cursor:pointer}
+#hit.has{cursor:grab;touch-action:none;color:transparent}
+#hit:focus-visible{outline:2px solid var(--pink)}
+.panel{max-width:864px;margin:22px auto 0;display:grid;gap:22px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 24px}
+.stats label{display:grid;grid-template-columns:5.5em 1fr 1.5em;gap:8px;align-items:center;font-size:14px}
+input[type=range]{accent-color:var(--pink);width:100%}
+button{font:inherit;font-weight:700;border-radius:999px;padding:10px 22px;border:2px solid var(--pink);background:#fff;color:var(--pink);cursor:pointer}
+button.main{background:var(--pink);color:#fff}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#msg{min-height:1.6em;font-size:14px;margin:0}
+#msg a{color:var(--pink);font-weight:700}
+footer{max-width:864px;margin:26px auto 12px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>遊戯王 自己紹介カードジェネレーター</h1>
+  <p class="lead">空欄をタップして入力し、右上の枠に顔写真を入れてください。できあがったら画像を保存してXに投稿できます。</p>
+
+  <div id="stage">
+    <div id="card">
+      <img id="bg" src="template.jpg" alt="自己紹介カードのテンプレート" width="864" height="1199" draggable="false">
+      <canvas id="live" width="864" height="1199"></canvas>
+      <div id="hit" role="button" tabindex="0" aria-label="顔写真を選ぶ">タップして<br>画像を選ぶ</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <section>
+      <h2>顔写真</h2>
+      <div class="row">
+        <button type="button" id="pick">画像を選ぶ</button>
+        <input type="file" id="file" accept="image/*" hidden>
+        <label>ズーム <input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="ズーム"></label>
+      </div>
+      <p class="lead" style="margin:6px 0 0">選んだあとは、枠の中をドラッグして位置を合わせられます。</p>
+    </section>
+    <section>
+      <h2>PERSONAL DATA（0〜6）</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section>
+      <div class="row">
+        <button type="button" class="main" id="save">画像を保存</button>
+        <button type="button" id="post">Xに投稿する</button>
+      </div>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <footer>カードのイラスト：<a href="https://twitter.com/yappa_neruwa" target="_blank" rel="noopener">@yappa_neruwa</a> さん</footer>
+</main>
+
+<script>
+const W=864,H=1199,PAD=6,INK='#1c2c8c';
+const FONT='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+const TWEET_TEXT='遊戯王の自己紹介カードを作ったよ！';
+const PH={x:648,y:152,w:158,h:154}, CX=688, CY=1015, R=84;
+const STATS=['ひらめき','構築力','判断力','精神力','レアリティ','運'];
+const V=[3,3,3,3,3,3];
+const P={img:null,zoom:1,ox:0,oy:0};
+const $=s=>document.querySelector(s);
+let SC=1;
+
+// [id, x, y, w, h, align(l/c), 最大フォントpx, 複数行, placeholder, maxlength]
+const F=[
+ ['name',232,190,380,44,'l',28,0,'ニックネーム'],
+ ['xid',290,266,322,44,'l',26,0,'@your_id'],
+ ['month',278,350,52,35,'c',22,0,'',2],
+ ['day',381,350,49,35,'c',22,0,'',2],
+ ['zodiac',574,350,91,35,'c',22,0,'',6],
+ ['blood',226,396,47,34,'c',22,0,'',2],
+ ['seikaku',416,396,234,34,'l',22,0],
+ ['shumi',205,446,232,34,'l',22,0],
+ ['tokugi',551,446,204,34,'l',22,0],
+ ['fav',313,502,415,35,'l',22,0,'カード名'],
+ ['deck',206,546,334,34,'l',22,0,'デッキ名'],
+ ['want',343,586,412,34,'l',22,0,'カード名'],
+ ['upg',130,622,255,34,'l',22,0,'テーマ・デッキ名'],
+ ['h1',198,732,116,60,'c',18,1,'テーマ'],
+ ['h2',408,732,116,60,'c',18,1,'属性'],
+ ['h3',614,732,116,60,'c',18,1,'召喚法'],
+ ['duel',138,895,378,123,'l',20,1,'印象に残ったデュエルを書いてね'],
+ ['free',138,1062,362,40,'l',17,1,'ひとこと']
+];
+const C=F.map(([id,x,y,w,h,al,max,multi,ph,ml])=>({id,x,y,w,h,al,max,multi:!!multi,ph:ph||'',ml,vc:['h1','h2','h3'].includes(id)}));
+
+const card=$('#card'), live=$('#live'), lctx=live.getContext('2d'), hit=$('#hit');
+C.forEach(c=>{
+  const e=document.createElement(c.multi?'textarea':'input');
+  e.className='f'; e.id=c.id; e.placeholder=c.ph; e.setAttribute('aria-label',c.ph||c.id);
+  e.autocomplete='off'; e.spellcheck=false; if(c.ml)e.maxLength=c.ml;
+  Object.assign(e.style,{left:c.x+'px',top:c.y+'px',width:c.w+'px',height:c.h+'px',textAlign:c.al==='c'?'center':'left'});
+  e.addEventListener('input',()=>{fit(c);loadFont().then(()=>fit(c));});
+  card.appendChild(e); c.el=e;
+});
+card.appendChild(hit); // 写真枠を最前面に
+
+// ---- 文字のはめ込み（画面表示と画像出力で同じ計算を使う） ----
+const mctx=document.createElement('canvas').getContext('2d');
+function wrap(t,maxW){
+  const out=[];
+  for(const para of t.split('\n')){
+    let line='';
+    for(const ch of para){
+      if(line&&mctx.measureText(line+ch).width>maxW){out.push(line);line=ch}else line+=ch;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function layout(t,c){
+  const maxW=c.w-PAD*2;
+  let s=c.max,lines=[t],lh=s;
+  for(;s>=9;s--){
+    mctx.font=`700 ${s}px ${FONT}`;
+    lh=Math.round(s*1.25);
+    lines=c.multi?wrap(t,maxW):[t];
+    if(c.multi?lines.length*lh<=c.h-4:mctx.measureText(t).width<=maxW)break;
+  }
+  return {s:Math.max(s,9),lines,lh};
+}
+const topOf=(c,L)=>c.y+(c.vc?Math.max(0,(c.h-L.lines.length*L.lh)/2):2);
+function fit(c){
+  const L=layout(c.el.value,c), e=c.el.style;
+  e.fontSize=L.s+'px';
+  if(c.multi){e.lineHeight=L.lh+'px';e.paddingTop=(topOf(c,L)-c.y)+'px';}
+}
+const fitAll=()=>C.forEach(fit);
+const loadFont=()=>document.fonts.load('700 20px "Zen Maru Gothic"',C.map(c=>c.el.value).join('')+STATS.join('')+'あ').catch(()=>{});
+
+// ---- 写真・レーダーチャート ----
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
+function drawPhoto(ctx){
+  if(!P.img)return;
+  const {x,y,w,h}=PH,i=P.img,b=Math.max(w/i.width,h/i.height)*P.zoom,dw=i.width*b,dh=i.height*b;
+  const mx=(dw-w)/2,my=(dh-h)/2;
+  P.ox=Math.max(-mx,Math.min(mx,P.ox)); P.oy=Math.max(-my,Math.min(my,P.oy));
+  ctx.save(); rr(ctx,x,y,w,h,8); ctx.clip();
+  ctx.drawImage(i,x+(w-dw)/2+P.ox,y+(h-dh)/2+P.oy,dw,dh);
+  ctx.restore();
+}
+const pt=(i,r)=>{const a=i*Math.PI/3;return [CX+r*Math.sin(a),CY-r*Math.cos(a)]};
+function drawRadar(ctx){
+  ctx.save(); ctx.beginPath();
+  V.forEach((v,i)=>{const [x,y]=pt(i,R*v/6);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+  ctx.closePath(); ctx.fillStyle='rgba(255,95,140,.38)'; ctx.fill();
+  ctx.lineWidth=3; ctx.lineJoin='round'; ctx.strokeStyle='#f0457a'; ctx.stroke();
+  ctx.fillStyle='#f0457a';
+  V.forEach((v,i)=>{const [x,y]=pt(i,R*v/6);ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill()});
+  ctx.restore();
+}
+const drawOverlay=ctx=>{drawPhoto(ctx);drawRadar(ctx);};
+function redraw(){lctx.clearRect(0,0,W,H);drawOverlay(lctx);}
+
+function drawTexts(ctx){
+  ctx.fillStyle=INK; ctx.textBaseline='middle';
+  C.forEach(c=>{
+    const t=c.el.value; if(!t)return;
+    const L=layout(t,c), ctr=c.al==='c';
+    ctx.font=`700 ${L.s}px ${FONT}`; ctx.textAlign=ctr?'center':'left';
+    const ax=ctr?c.x+c.w/2:c.x+PAD;
+    if(c.multi){const top=topOf(c,L);L.lines.forEach((ln,i)=>ctx.fillText(ln,ax,top+i*L.lh+L.lh/2));}
+    else ctx.fillText(t,ax,c.y+c.h/2);
+  });
+}
+
+// ---- 操作 ----
+const file=$('#file');
+$('#pick').onclick=()=>file.click();
+hit.addEventListener('click',()=>{if(!P.img)file.click()});
+hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click()}});
+file.onchange=()=>{
+  const f=file.files[0]; if(!f)return;
+  const im=new Image(), url=URL.createObjectURL(f);
+  im.onload=()=>{P.img=im;P.zoom=1;P.ox=P.oy=0;$('#zoom').value=1;hit.classList.add('has');hit.textContent='';redraw();};
+  im.onerror=()=>say('この画像は読み込めませんでした。別の画像を試してください。');
+  im.src=url; file.value='';
+};
+$('#zoom').oninput=e=>{P.zoom=+e.target.value;redraw();};
+let drag=null;
+hit.addEventListener('pointerdown',e=>{if(!P.img)return;drag={x:e.clientX,y:e.clientY,ox:P.ox,oy:P.oy};hit.setPointerCapture(e.pointerId);});
+hit.addEventListener('pointermove',e=>{if(!drag)return;P.ox=drag.ox+(e.clientX-drag.x)/SC;P.oy=drag.oy+(e.clientY-drag.y)/SC;redraw();});
+['pointerup','pointercancel'].forEach(t=>hit.addEventListener(t,()=>{drag=null}));
+
+$('#stats').innerHTML=STATS.map((n,i)=>`<label>${n}<input type="range" min="0" max="6" step="1" value="${V[i]}" data-i="${i}" aria-label="${n}"><output>${V[i]}</output></label>`).join('');
+$('#stats').addEventListener('input',e=>{
+  const i=+e.target.dataset.i; V[i]=+e.target.value; e.target.nextElementSibling.textContent=V[i]; redraw();
+});
+
+// ---- 画像出力・投稿 ----
+async function toBlob(){
+  await loadFont(); await document.fonts.ready;
+  const bg=$('#bg'); if(!bg.complete) await bg.decode();
+  const S=2,c=document.createElement('canvas'); c.width=W*S; c.height=H*S;
+  const x=c.getContext('2d'); x.scale(S,S);
+  x.drawImage(bg,0,0,W,H); drawOverlay(x); drawTexts(x);
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob failed')),'image/png'));
+}
+function download(blob){
+  const a=document.createElement('a'), url=URL.createObjectURL(blob);
+  a.href=url; a.download='jikoshokai-card.png'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+const say=h=>{$('#msg').innerHTML=h};
+async function make(){
+  try{return await toBlob();}
+  catch(e){say('画像の作成に失敗しました。index.html をファイルとして直接開いている場合は、サーバー経由（GitHub Pagesなど）で開いてください。');return null;}
+}
+$('#save').onclick=async()=>{const b=await make(); if(b){download(b);say('画像を保存しました。');}};
+$('#post').onclick=async()=>{
+  const b=await make(); if(!b)return;
+  const f=new File([b],'jikoshokai-card.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f],text:TWEET_TEXT});return;}
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  download(b);
+  say(`画像を保存しました。<a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(TWEET_TEXT)}" target="_blank" rel="noopener">Xの投稿画面を開く</a>から、保存した画像を添付して投稿してください。`);
+};
+
+// ---- 表示サイズ ----
+function resize(){
+  const m=document.querySelector('main'), s=Math.min(1,(m.clientWidth-32)/W), st=$('#stage');
+  SC=s; card.style.transform=`scale(${s})`; st.style.width=W*s+'px'; st.style.height=H*s+'px';
+}
+addEventListener('resize',resize); resize();
+fitAll(); redraw();
+loadFont().then(fitAll); document.fonts.ready.then(fitAll);
+</script>
+</body>
+</html>
