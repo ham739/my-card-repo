@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遊戯王 自己紹介カードジェネレーター</title>
-<meta name="description" content="空欄に入力して画像を貼るだけで、遊戯王の自己紹介カードが作れます。">
+<meta name="description" content="空欄に入力して写真を貼るだけで、遊戯王の自己紹介カードが作れます。">
 <meta property="og:title" content="遊戯王 自己紹介カードジェネレーター">
 <meta property="og:image" content="https://my-card-repo.onrender.com/template.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,8 +23,9 @@ h2{font-size:15px;margin:0 0 8px}
 #card{position:absolute;left:0;top:0;width:864px;height:1199px;transform-origin:0 0}
 #bg,#live{position:absolute;left:0;top:0;width:864px;height:1199px;user-select:none;-webkit-user-drag:none}
 #live{pointer-events:none}
-.f{position:absolute;margin:0;border:0;border-radius:8px;background:transparent;color:var(--ink);font-family:var(--font);font-weight:700;padding:0 6px;outline:0;transition:background .15s}
+.f{position:absolute;margin:0;border:0;border-radius:8px;background:transparent;color:var(--text,var(--ink));font-family:var(--font);font-weight:700;padding:0 6px;outline:0;transition:background .15s}
 .f:hover{background:rgba(255,255,255,.45)}
+.f.sel{outline:2px dashed rgba(240,69,122,.65);outline-offset:-1px}
 .f:focus{background:rgba(255,255,255,.88);box-shadow:0 0 0 2px var(--pink)}
 .f::placeholder{color:rgba(28,44,140,.28)}
 textarea.f{resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-all;line-break:anywhere}
@@ -39,6 +40,11 @@ input[type=range]{accent-color:var(--pink);width:100%}
 button{font:inherit;font-weight:700;border-radius:999px;padding:10px 22px;border:2px solid var(--pink);background:#fff;color:var(--pink);cursor:pointer}
 button.main{background:var(--pink);color:#fff}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.colors{gap:10px}
+.colors label{display:flex;align-items:center;gap:8px;margin-right:6px}
+#tcolor{width:44px;height:36px;padding:2px;border:1px solid #9aa;border-radius:6px;background:#f4f4f4;cursor:pointer}
+button.sw{width:72px;height:36px;padding:0;border:3px solid var(--pink);border-radius:999px}
+button.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
 #msg{min-height:1.6em;font-size:14px;margin:0}
 #msg a{color:var(--pink);font-weight:700}
 footer{max-width:864px;margin:26px auto 12px;font-size:12px}
@@ -47,7 +53,7 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
 <body>
 <main>
   <h1>遊戯王 自己紹介カードジェネレーター</h1>
-  <p class="lead">空欄をタップして入力し、右上の枠に顔写真を入れてください。できあがったら画像を保存してXに投稿できます。</p>
+  <p class="lead">空欄をタップして入力し、右上の枠に画像を入れてください。できあがったら画像を保存してXに投稿できます。</p>
 
   <div id="stage">
     <div id="card">
@@ -58,6 +64,15 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
   </div>
 
   <div class="panel">
+    <section>
+      <h2>文字色</h2>
+      <p class="lead" style="margin:0 0 8px">変更する項目：<strong id="target">すべて</strong>（カードの入力欄をタップすると、その項目だけ色を変えられます）</p>
+      <div class="row colors">
+        <label>自由に選ぶ <input type="color" id="tcolor" value="#1c2c8c" aria-label="文字色を自由に選ぶ"></label>
+        <span class="row colors" id="sw"></span>
+        <button type="button" id="all">すべてに適用</button>
+      </div>
+    </section>
     <section>
       <h2>顔写真</h2>
       <div class="row">
@@ -84,6 +99,7 @@ footer{max-width:864px;margin:26px auto 12px;font-size:12px}
 
 <script>
 const W=864,H=1199,PAD=6,INK='#1c2c8c';
+let cur=null,last=INK; // cur: 色変更の対象の項目（null = すべて）
 const FONT='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
 const TWEET_TEXT='#ハッピィニャプププロフィール';
 const INTENT_URL='https://twitter.com/intent/tweet?text='+encodeURIComponent(TWEET_TEXT);
@@ -115,12 +131,14 @@ const F=[
  ['duel',138,895,378,123,'l',20,1,'印象に残ったデュエルを書いてね'],
  ['free',138,1062,362,40,'l',17,1,'ひとこと']
 ];
-const C=F.map(([id,x,y,w,h,al,max,multi,ph,ml])=>({id,x,y,w,h,al,max,multi:!!multi,ph:ph||'',ml,vc:['h1','h2','h3'].includes(id)}));
+const LABEL={name:'なまえ',xid:'X ID',month:'誕生月',day:'誕生日',zodiac:'星座',blood:'血液型',seikaku:'性格',shumi:'趣味',tokugi:'特技',fav:'一番好きなカード',deck:'よく使うデッキ',want:'今一番ほしいカード',upg:'強化してほしいもの',h1:'好きなテーマ',h2:'好きな属性',h3:'好きな召喚法',duel:'印象に残ったデュエル',free:'FREE SPACE'};
+const C=F.map(([id,x,y,w,h,al,max,multi,ph,ml])=>({id,x,y,w,h,al,max,multi:!!multi,ph:ph||'',ml,vc:['h1','h2','h3'].includes(id),label:LABEL[id],color:INK}));
 
 const card=$('#card'), live=$('#live'), lctx=live.getContext('2d'), hit=$('#hit');
 C.forEach(c=>{
   const e=document.createElement(c.multi?'textarea':'input');
-  e.className='f'; e.id=c.id; e.placeholder=c.ph; e.setAttribute('aria-label',c.ph||c.id);
+  e.className='f'; e.id=c.id; e.placeholder=c.ph; e.setAttribute('aria-label',c.label);
+  e.addEventListener('focus',()=>{cur=c;syncColor();});
   e.autocomplete='off'; e.spellcheck=false; if(c.ml)e.maxLength=c.ml;
   Object.assign(e.style,{left:c.x+'px',top:c.y+'px',width:c.w+'px',height:c.h+'px',textAlign:c.al==='c'?'center':'left'});
   e.addEventListener('input',()=>{fit(c);loadFont().then(()=>fit(c));});
@@ -186,11 +204,11 @@ const drawOverlay=ctx=>{drawPhoto(ctx);drawRadar(ctx);};
 function redraw(){lctx.clearRect(0,0,W,H);drawOverlay(lctx);}
 
 function drawTexts(ctx){
-  ctx.fillStyle=INK; ctx.textBaseline='middle';
+  ctx.textBaseline='middle';
   C.forEach(c=>{
     const t=c.el.value; if(!t)return;
     const L=layout(t,c), ctr=c.al==='c';
-    ctx.font=`700 ${L.s}px ${FONT}`; ctx.textAlign=ctr?'center':'left';
+    ctx.fillStyle=c.color; ctx.font=`700 ${L.s}px ${FONT}`; ctx.textAlign=ctr?'center':'left';
     const ax=ctr?c.x+c.w/2:c.x+PAD;
     if(c.multi){const top=topOf(c,L);L.lines.forEach((ln,i)=>ctx.fillText(ln,ax,top+i*L.lh+L.lh/2));}
     else ctx.fillText(t,ax,c.y+c.h/2);
@@ -219,6 +237,26 @@ $('#stats').innerHTML=STATS.map((n,i)=>`<label>${n}<input type="range" min="0" m
 $('#stats').addEventListener('input',e=>{
   const i=+e.target.dataset.i; V[i]=+e.target.value; e.target.nextElementSibling.textContent=V[i]; redraw();
 });
+
+// ---- 文字色 ----
+const SW=[['黒','#222222'],['赤','#E06A5E'],['青','#4A89B8'],['緑','#4D9A7F'],['紫','#7E68A8'],['紺','#3B4D7A']];
+$('#sw').innerHTML=SW.map(([n,c])=>`<button type="button" class="sw" style="background:${c}" data-c="${c}" aria-label="${n}" aria-pressed="false"></button>`).join('');
+function syncColor(){
+  const col=cur?cur.color:last;
+  $('#tcolor').value=col;
+  document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===col)));
+  $('#target').textContent=cur?cur.label:'すべて';
+  C.forEach(c=>c.el.classList.toggle('sel',c===cur));
+}
+function setColor(col){
+  last=col;
+  (cur?[cur]:C).forEach(c=>{c.color=col;c.el.style.color=col;});
+  syncColor();
+}
+$('#sw').addEventListener('click',e=>{const b=e.target.closest('.sw'); if(b)setColor(b.dataset.c);});
+$('#tcolor').addEventListener('input',e=>setColor(e.target.value));
+$('#all').onclick=()=>{const col=cur?cur.color:last; cur=null; setColor(col);};
+setColor(INK);
 
 // ---- 画像出力・投稿 ----
 async function toBlob(){
